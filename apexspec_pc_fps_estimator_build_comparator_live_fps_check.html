@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexSpec — PC FPS Estimator, Build Comparator & Live FPS Check</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090b10',
+            surface: '#10141d',
+            panel: '#151b26',
+            borderline: '#232b3b',
+            nvidia: '#76b900',
+            amd: '#ed1c24',
+            intel: '#0071c5',
+            accent: '#38bdf8',
+          },
+          boxShadow: {
+            glow: '0 0 28px -6px rgba(56, 189, 248, 0.25)',
+            nvglow: '0 0 24px -6px rgba(118, 185, 0, 0.32)',
+            amdglow: '0 0 24px -6px rgba(237, 28, 36, 0.32)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #090b10;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(21, 27, 38, 0.92) 0%, rgba(16, 20, 29, 0.96) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      backdrop-filter: blur(12px);
+    }
+    .grid-bg {
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 12%, rgba(118, 185, 0, 0.06), transparent 38%),
+        linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+    /* Custom scrollbar for dense hardware lists */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1118;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273246;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #384763;
+    }
+  </style>
+</head>
+<body class="grid-bg min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-cyan-500 to-emerald-400 p-[1px] shadow-glow">
+            <div class="w-full h-full rounded-[11px] bg-slate-950 flex items-center justify-center">
+              <!-- Custom SVG Emblem -->
+              <svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M4 17l6-10 4 7 6-9" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="2" y="3" width="20" height="18" rx="3" stroke-opacity="0.35"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-xl font-extrabold tracking-tight text-white">ApexSpec</h1>
+              <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                v2.6 Engine
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 hidden sm:block">Hardware FPS Estimator, Build Comparator & Live Telemetry</p>
+          </div>
+        </div>
+
+        <!-- Mobile Quick Summary Pill -->
+        <div id="mobile-header-badge" class="lg:hidden px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-sky-300">
+          -- FPS Avg
+        </div>
+      </div>
+
+      <!-- Primary Mode Tabs -->
+      <nav aria-label="Primary Modes" class="grid grid-cols-3 gap-1.5 sm:flex sm:items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button
+          id="tab-estimator"
+          type="button"
+          onclick="switchTab('estimator')"
+          class="tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-sky-500 text-slate-950 shadow-sm"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>
+          </svg>
+          <span>FPS Estimator</span>
+        </button>
+
+        <button
+          id="tab-comparator"
+          type="button"
+          onclick="switchTab('comparator')"
+          class="tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>
+          </svg>
+          <span>Build Comparator</span>
+        </button>
+
+        <button
+          id="tab-live"
+          type="button"
+          onclick="switchTab('live')"
+          class="tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70"
+        >
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>
+          </svg>
+          <span>Live FPS Check</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner (replaces alert/confirm) -->
+  <div id="status-toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-sky-500/40 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-slate-100 shadow-2xl backdrop-blur-md">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+      <span id="status-toast-msg">Updated</span>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- =====================================================================
+         MODE 1: FPS ESTIMATOR
+    ====================================================================== -->
+    <section id="view-estimator" class="space-y-6">
+      <!-- Hardware & Rendering Configurator -->
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800/80 pb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <span>Rig Configuration</span>
+              <span id="est-vendor-pill" class="text-xs font-mono px-2.5 py-0.5 rounded-full border">NVIDIA RTX</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400">Select your CPU, GPU, RAM type, target resolution, quality preset, and vendor-locked scaling/frame-gen.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="applyPresetRig('competitive')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+              Esports Rig
+            </button>
+            <button type="button" onclick="applyPresetRig('midrange')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+              1440p Sweet Spot
+            </button>
+            <button type="button" onclick="applyPresetRig('flagship')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+              4K Flagship
+            </button>
+          </div>
+        </div>
+
+        <!-- Primary Hardware Row: CPU, GPU, RAM -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- CPU Selector -->
+          <div class="space-y-1.5">
+            <label for="est-cpu" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <span>Processor (CPU)</span>
+              <span id="est-cpu-tag" class="font-mono text-[11px] text-sky-400">Zen 5 • 8C/16T</span>
+            </label>
+            <select id="est-cpu" onchange="recalculateEstimator()" class="w-full rounded-xl bg-slate-900/95 border border-slate-700/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20 px-3.5 py-2.5 text-sm text-white outline-none transition">
+            </select>
+          </div>
+
+          <!-- GPU Selector -->
+          <div class="space-y-1.5">
+            <label for="est-gpu" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <span>Graphics Card (GPU)</span>
+              <span id="est-gpu-vram" class="font-mono text-[11px] text-emerald-400">16 GB VRAM</span>
+            </label>
+            <select id="est-gpu" onchange="onEstimatorGpuChange()" class="w-full rounded-xl bg-slate-900/95 border border-slate-700/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20 px-3.5 py-2.5 text-sm text-white outline-none transition">
+            </select>
+          </div>
+
+          <!-- RAM Type & Speed Selector -->
+          <div class="space-y-1.5">
+            <label for="est-ram" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <span>System Memory (RAM)</span>
+              <span id="est-ram-impact" class="font-mono text-[11px] text-amber-300">DDR5 Bandwidth</span>
+            </label>
+            <select id="est-ram" onchange="recalculateEstimator()" class="w-full rounded-xl bg-slate-900/95 border border-slate-700/80 focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20 px-3.5 py-2.5 text-sm text-white outline-none transition">
+              <option value="ddr4-3200">DDR4-3200 CL16 (Dual Channel)</option>
+              <option value="ddr4-3600">DDR4-3600 CL16 (Dual Channel)</option>
+              <option value="ddr5-5600">DDR5-5600 CL36 (Dual Channel)</option>
+              <option value="ddr5-6000" selected>DDR5-6000 CL30 (EXPO / XMP Sweet Spot)</option>
+              <option value="ddr5-7200">DDR5-7200+ CL34 (High-Frequency)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Secondary Rendering Row: Resolution, Quality Preset, Vendor Upscaling & Frame Gen -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+          <!-- Resolution -->
+          <div class="lg:col-span-3 space-y-1.5">
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Resolution</span>
+            <div id="est-res-group" class="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+              <button type="button" data-res="1080p" onclick="setEstimatorRes('1080p')" class="est-res-btn py-2 rounded-lg text-xs font-mono font-semibold transition cursor-pointer text-slate-300 hover:text-white">1080p</button>
+              <button type="button" data-res="1440p" onclick="setEstimatorRes('1440p')" class="est-res-btn py-2 rounded-lg text-xs font-mono font-semibold transition cursor-pointer bg-sky-500 text-slate-950">1440p</button>
+              <button type="button" data-res="4K" onclick="setEstimatorRes('4K')" class="est-res-btn py-2 rounded-lg text-xs font-mono font-semibold transition cursor-pointer text-slate-300 hover:text-white">4K</button>
+            </div>
+          </div>
+
+          <!-- Quality Preset -->
+          <div class="lg:col-span-4 space-y-1.5">
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Graphics Quality Preset</span>
+            <div id="est-quality-group" class="grid grid-cols-4 gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+              <button type="button" data-q="low" onclick="setEstimatorQuality('low')" class="est-q-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white">Low</button>
+              <button type="button" data-q="medium" onclick="setEstimatorQuality('medium')" class="est-q-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white">Med</button>
+              <button type="button" data-q="high" onclick="setEstimatorQuality('high')" class="est-q-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-sky-500 text-slate-950">High</button>
+              <button type="button" data-q="ultra" onclick="setEstimatorQuality('ultra')" class="est-q-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-300 hover:text-white">Ultra</button>
+            </div>
+          </div>
+
+          <!-- Vendor-Locked Upscaling & Frame Generation -->
+          <div id="est-vendor-panel" class="lg:col-span-5 rounded-xl p-3.5 border transition-all space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="est-vendor-dot" class="w-2.5 h-2.5 rounded-full bg-nvidia"></span>
+                <span id="est-vendor-title" class="text-xs font-bold uppercase tracking-wider text-white">NVIDIA RTX Feature Suite</span>
+              </div>
+              <span id="est-vendor-lock-note" class="text-[11px] font-mono text-slate-400">AMD features locked</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Upscaling Mode -->
+              <div>
+                <label id="est-upscale-label" for="est-upscale" class="block text-[11px] font-medium text-slate-300 mb-1">Super Resolution</label>
+                <select id="est-upscale" onchange="recalculateEstimator()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2.5 py-2 text-xs text-white outline-none focus:border-sky-400">
+                </select>
+              </div>
+
+              <!-- Frame Generation Mode -->
+              <div>
+                <label id="est-fg-label" for="est-fg" class="block text-[11px] font-medium text-slate-300 mb-1">Frame Generation</label>
+                <select id="est-fg" onchange="recalculateEstimator()" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2.5 py-2 text-xs text-white outline-none focus:border-sky-400">
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Library Average FPS</div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-avg-fps" class="text-3xl font-extrabold font-mono text-white">--</span>
+            <span id="kpi-avg-1pct" class="text-xs font-mono text-slate-400">1% low: --</span>
+          </div>
+          <p id="kpi-avg-sub" class="mt-1 text-xs text-sky-400">Across 28 benchmarked titles</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Bottleneck Analysis</div>
+          <div class="mt-1.5 flex items-center gap-2">
+            <span id="kpi-bottleneck-label" class="text-xl font-bold text-emerald-400">Balanced</span>
+          </div>
+          <p id="kpi-bottleneck-desc" class="mt-1 text-xs text-slate-400">GPU & CPU headroom well matched</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">VRAM & Memory Headroom</div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-vram-status" class="text-xl font-bold text-white">-- GB</span>
+            <span id="kpi-vram-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Healthy</span>
+          </div>
+          <p id="kpi-vram-desc" class="mt-1 text-xs text-slate-400">Estimated peak texture allocation</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Feature Boost</div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-boost-mult" class="text-3xl font-extrabold font-mono text-sky-400">1.00x</span>
+            <span id="kpi-latency-note" class="text-xs font-mono text-slate-400">Native</span>
+          </div>
+          <p id="kpi-boost-desc" class="mt-1 text-xs text-slate-400">No upscaling or frame gen active</p>
+        </div>
+      </div>
+
+      <!-- Search, Genre Filter & Sort Controls -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input
+              id="game-search"
+              type="text"
+              oninput="renderGamesGrid()"
+              placeholder="Search games (e.g., Cyberpunk, Warzone, Fortnite, Black Myth, Counter-Strike 2, Elden Ring)..."
+              class="w-full rounded-xl bg-slate-900/90 border border-slate-700/80 pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-sky-400 transition"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="game-sort" class="text-xs text-slate-400">Sort:</label>
+            <select id="game-sort" onchange="renderGamesGrid()" class="rounded-xl bg-slate-900/90 border border-slate-700/80 px-3 py-2 text-xs font-medium text-white outline-none focus:border-sky-400">
+              <option value="fps-desc">Highest FPS First</option>
+              <option value="fps-asc">Lowest FPS First</option>
+              <option value="name-asc">Title (A–Z)</option>
+              <option value="demand-desc">Most Demanding First</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Genre Filter Pills -->
+        <div id="genre-pills" class="flex flex-wrap gap-1.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Games FPS Grid -->
+      <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Game cards rendered here -->
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         MODE 2: BUILD COMPARATOR (BUILD A VS BUILD B)
+    ====================================================================== -->
+    <section id="view-comparator" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800/80 pb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Side-by-Side Build Comparator</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Configure Build A and Build B independently—each enforces its own GPU vendor features (NVIDIA vs AMD).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="applyComparisonScenario('nv-vs-amd')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+              RTX 5070 Ti vs RX 9070 XT
+            </button>
+            <button type="button" onclick="applyComparisonScenario('ddr4-vs-ddr5')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+              DDR4 vs DDR5 CPU Bottleneck
+            </button>
+            <button type="button" onclick="copyCurrentBuildToB()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition cursor-pointer">
+              Clone Build A → B
+            </button>
+          </div>
+        </div>
+
+        <!-- Shared Benchmark Conditions -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Shared Benchmark Conditions</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400">Resolution:</span>
+              <select id="cmp-res" onchange="renderComparator()" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white outline-none">
+                <option value="1080p">1080p</option>
+                <option value="1440p" selected>1440p</option>
+                <option value="4K">4K</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-slate-400">Preset:</span>
+              <select id="cmp-quality" onchange="renderComparator()" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white outline-none">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high" selected>High</option>
+                <option value="ultra">Ultra</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Build A & Build B Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Build A -->
+          <div class="rounded-2xl bg-slate-900/75 border border-sky-500/30 p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">BUILD A</span>
+                <span id="cmp-a-vendor-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full"></span>
+              </div>
+              <span id="cmp-a-avg" class="text-lg font-extrabold font-mono text-white">-- FPS</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="cmp-a-cpu" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">CPU</label>
+                <select id="cmp-a-cpu" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-sky-400"></select>
+              </div>
+              <div>
+                <label for="cmp-a-gpu" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">GPU</label>
+                <select id="cmp-a-gpu" onchange="onComparatorGpuChange('a')" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-sky-400"></select>
+              </div>
+              <div>
+                <label for="cmp-a-ram" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">RAM</label>
+                <select id="cmp-a-ram" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-sky-400">
+                  <option value="ddr4-3200">DDR4-3200</option>
+                  <option value="ddr4-3600">DDR4-3600</option>
+                  <option value="ddr5-5600">DDR5-5600</option>
+                  <option value="ddr5-6000" selected>DDR5-6000</option>
+                  <option value="ddr5-7200">DDR5-7200+</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label id="cmp-a-up-label" for="cmp-a-up" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Upscale</label>
+                  <select id="cmp-a-up" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white outline-none focus:border-sky-400"></select>
+                </div>
+                <div>
+                  <label id="cmp-a-fg-label" for="cmp-a-fg" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Frame Gen</label>
+                  <select id="cmp-a-fg" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white outline-none focus:border-sky-400"></select>
+                </div>
+              </div>
+            </div>
+            <p id="cmp-a-note" class="text-xs text-slate-400 pt-1"></p>
+          </div>
+
+          <!-- Build B -->
+          <div class="rounded-2xl bg-slate-900/75 border border-purple-500/30 p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">BUILD B</span>
+                <span id="cmp-b-vendor-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full"></span>
+              </div>
+              <span id="cmp-b-avg" class="text-lg font-extrabold font-mono text-white">-- FPS</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="cmp-b-cpu" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">CPU</label>
+                <select id="cmp-b-cpu" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-purple-400"></select>
+              </div>
+              <div>
+                <label for="cmp-b-gpu" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">GPU</label>
+                <select id="cmp-b-gpu" onchange="onComparatorGpuChange('b')" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-purple-400"></select>
+              </div>
+              <div>
+                <label for="cmp-b-ram" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">RAM</label>
+                <select id="cmp-b-ram" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white outline-none focus:border-purple-400">
+                  <option value="ddr4-3200">DDR4-3200</option>
+                  <option value="ddr4-3600">DDR4-3600</option>
+                  <option value="ddr5-5600">DDR5-5600</option>
+                  <option value="ddr5-6000" selected>DDR5-6000</option>
+                  <option value="ddr5-7200">DDR5-7200+</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label id="cmp-b-up-label" for="cmp-b-up" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Upscale</label>
+                  <select id="cmp-b-up" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white outline-none focus:border-purple-400"></select>
+                </div>
+                <div>
+                  <label id="cmp-b-fg-label" for="cmp-b-fg" class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Frame Gen</label>
+                  <select id="cmp-b-fg" onchange="renderComparator()" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-2 py-2 text-xs text-white outline-none focus:border-purple-400"></select>
+                </div>
+              </div>
+            </div>
+            <p id="cmp-b-note" class="text-xs text-slate-400 pt-1"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparison Verdict Banner -->
+      <div id="cmp-verdict-card" class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-xs font-mono uppercase tracking-wider text-sky-400">Head-to-Head Summary</div>
+          <h3 id="cmp-verdict-title" class="text-base sm:text-lg font-bold text-white">--</h3>
+          <p id="cmp-verdict-detail" class="text-xs sm:text-sm text-slate-400">--</p>
+        </div>
+        <div class="flex items-center gap-4 shrink-0">
+          <div class="text-center px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div id="cmp-a-wins" class="text-xl font-extrabold font-mono text-sky-400">0</div>
+            <div class="text-[11px] text-slate-400">Build A Wins</div>
+          </div>
+          <div class="text-center px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div id="cmp-b-wins" class="text-xl font-extrabold font-mono text-purple-400">0</div>
+            <div class="text-[11px] text-slate-400">Build B Wins</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Per-Game Comparison Table -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <th class="py-3.5 px-4">Game Title</th>
+                <th class="py-3.5 px-4">Genre</th>
+                <th class="py-3.5 px-4 text-right text-sky-300">Build A FPS</th>
+                <th class="py-3.5 px-4 text-right text-purple-300">Build B FPS</th>
+                <th class="py-3.5 px-4 text-right">Delta (A vs B)</th>
+                <th class="py-3.5 px-4 w-40 hidden sm:table-cell">Visual Split</th>
+              </tr>
+            </thead>
+            <tbody id="cmp-table-body" class="divide-y divide-slate-800/70 text-sm">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         MODE 3: LIVE FPS CHECK (REAL-TIME BROWSER RENDER BENCHMARK)
+    ====================================================================== -->
+    <section id="view-live" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 8 Cols: Live Interactive Render Canvas -->
+        <div class="lg:col-span-8 glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                <span>Live FPS Check</span>
+                <span id="live-status-badge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">ACTIVE</span>
+              </h2>
+              <p class="text-xs text-slate-400">Real-time <code class="text-sky-300">requestAnimationFrame</code> frame-time & rendering loop on your current display/device.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-toggle-live" type="button" onclick="toggleLiveBenchmark()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition cursor-pointer">
+                Pause Loop
+              </button>
+              <button type="button" onclick="resetLiveStats()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                Reset Stats
+              </button>
+            </div>
+          </div>
+
+          <!-- Stress & Particle Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium text-slate-300">Workload Load:</span>
+              <button type="button" data-load="light" onclick="setLiveLoad('light')" class="live-load-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 cursor-pointer">Light (120)</button>
+              <button type="button" data-load="medium" onclick="setLiveLoad('medium')" class="live-load-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 cursor-pointer">Medium (450)</button>
+              <button type="button" data-load="heavy" onclick="setLiveLoad('heavy')" class="live-load-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 cursor-pointer">Heavy Stress (1,200)</button>
+            </div>
+            <button type="button" onclick="logMeasuredFpsToEstimate()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition cursor-pointer">
+              Compare vs Estimator Avg
+            </button>
+          </div>
+
+          <!-- Responsive Live Benchmark Canvas -->
+          <div class="relative w-full h-64 sm:h-80 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+            <canvas id="live-fps-canvas" class="w-full h-full block"></canvas>
+            <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-2">
+              <div class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 backdrop-blur-sm font-mono text-xs">
+                <span class="text-slate-400">LIVE:</span>
+                <span id="live-fps-now" class="text-emerald-400 font-bold">-- FPS</span>
+              </div>
+              <div class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 backdrop-blur-sm font-mono text-xs">
+                <span class="text-slate-400">FRAME:</span>
+                <span id="live-ms-now" class="text-sky-300 font-bold">-- ms</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Telemetry Metrics Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400 font-semibold">Average FPS</div>
+              <div id="live-fps-avg" class="mt-1 text-xl font-extrabold font-mono text-white">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400 font-semibold">1% Low FPS</div>
+              <div id="live-fps-1pct" class="mt-1 text-xl font-extrabold font-mono text-amber-300">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400 font-semibold">Peak FPS</div>
+              <div id="live-fps-max" class="mt-1 text-xl font-extrabold font-mono text-emerald-400">--</div>
+            </div>
+            <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+              <div class="text-[11px] uppercase text-slate-400 font-semibold">Samples Logged</div>
+              <div id="live-samples-count" class="mt-1 text-xl font-extrabold font-mono text-sky-400">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 Cols: Browser Environment & Estimator Comparison -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="glass-card rounded-2xl p-5 space-y-3.5">
+            <h3 class="text-base font-bold text-white">Browser & Display Telemetry</h3>
+            <p class="text-xs text-slate-400">Values exposed by your current browser session and viewport.</p>
+            <dl id="env-specs-list" class="space-y-2.5 text-xs">
+              <div class="flex justify-between py-1.5 border-b border-slate-800/70">
+                <dt class="text-slate-400">Logical CPU Threads</dt>
+                <dd id="env-cores" class="font-mono font-semibold text-white">--</dd>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-800/70">
+                <dt class="text-slate-400">Device Memory Hint</dt>
+                <dd id="env-mem" class="font-mono font-semibold text-white">--</dd>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-800/70">
+                <dt class="text-slate-400">Screen Resolution</dt>
+                <dd id="env-screen" class="font-mono font-semibold text-white">--</dd>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-slate-800/70">
+                <dt class="text-slate-400">Pixel Ratio (DPR)</dt>
+                <dd id="env-dpr" class="font-mono font-semibold text-white">--</dd>
+              </div>
+              <div class="flex justify-between py-1.5">
+                <dt class="text-slate-400">Platform</dt>
+                <dd id="env-platform" class="font-mono font-semibold text-slate-200 truncate max-w-[170px]">--</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div id="live-comparison-card" class="glass-card rounded-2xl p-5 space-y-2.5">
+            <h3 class="text-base font-bold text-white">Live vs. Estimated Rig</h3>
+            <p class="text-xs text-slate-400">Compares your browser's live rendering loop against your selected FPS Estimator rig.</p>
+            <div id="live-vs-est-output" class="pt-2 text-xs text-slate-300 space-y-1.5">
+              Click <span class="text-emerald-300 font-semibold">"Compare vs Estimator Avg"</span> to snapshot a side-by-side readout.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 bg-slate-950/70 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>ApexSpec — Estimated frame rates are modeled for planning & comparison; actual in-game FPS varies by driver, scene density, and thermal headroom.</span>
+      <span class="font-mono text-slate-400">NVIDIA • AMD • Intel • DDR4/DDR5</span>
+    </div>
+  </footer>
+
+  <script>
+    /* ========================================================================
+       1. HARDWARE CATALOGS (CPUs, GPUs, RAM, VENDOR FEATURES, GAMES)
+    ======================================================================== */
+    const CPUS = [
+      // AMD Ryzen 5000 (Zen 3)
+      { id: 'r5-5600', name: 'AMD Ryzen 5 5600', brand: 'AMD', arch: 'Zen 3', cores: '6C/12T', score: 66 },
+      { id: 'r7-5700x3d', name: 'AMD Ryzen 7 5700X3D', brand: 'AMD', arch: 'Zen 3 3D V-Cache', cores: '8C/16T', score: 83 },
+      { id: 'r7-5800x3d', name: 'AMD Ryzen 7 5800X3D', brand: 'AMD', arch: 'Zen 3 3D V-Cache', cores: '8C/16T', score: 86 },
+
+      // AMD Ryzen 7000 (Zen 4)
+      { id: 'r5-7600', name: 'AMD Ryzen 5 7600', brand: 'AMD', arch: 'Zen 4', cores: '6C/12T', score: 82 },
+      { id: 'r7-7700x', name: 'AMD Ryzen 7 7700X', brand: 'AMD', arch: 'Zen 4', cores: '8C/16T', score: 88 },
+      { id: 'r7-7800x3d', name: 'AMD Ryzen 7 7800X3D', brand: 'AMD', arch: 'Zen 4 3D V-Cache', cores: '8C/16T', score: 96 },
+      { id: 'r9-7950x3d', name: 'AMD Ryzen 9 7950X3D', brand: 'AMD', arch: 'Zen 4 3D V-Cache', cores: '16C/32T', score: 97 },
+
+      // AMD Ryzen 9000 (Zen 5)
+      { id: 'r5-9600x', name: 'AMD Ryzen 5 9600X', brand: 'AMD', arch: 'Zen 5', cores: '6C/12T', score: 89 },
+      { id: 'r7-9700x', name: 'AMD Ryzen 7 9700X', brand: 'AMD', arch: 'Zen 5', cores: '8C/16T', score: 93 },
+      { id: 'r7-9800x3d', name: 'AMD Ryzen 7 9800X3D', brand: 'AMD', arch: 'Zen 5 2nd-Gen X3D', cores: '8C/16T', score: 100 },
+      { id: 'r9-9950x3d', name: 'AMD Ryzen 9 9950X3D', brand: 'AMD', arch: 'Zen 5 2nd-Gen X3D', cores: '16C/32T', score: 101 },
+
+      // Intel 12th / 13th / 14th Gen
+      { id: 'i5-12400f', name: 'Intel Core i5-12400F', brand: 'Intel', arch: 'Alder Lake', cores: '6P/0E', score: 65 },
+      { id: 'i5-13600kf', name: 'Intel Core i5-13600KF', brand: 'Intel', arch: 'Raptor Lake', cores: '6P+8E', score: 84 },
+      { id: 'i7-14700k', name: 'Intel Core i7-14700K', brand: 'Intel', arch: 'Raptor Lake Refresh', cores: '8P+12E', score: 92 },
+      { id: 'i9-14900k', name: 'Intel Core i9-14900K', brand: 'Intel', arch: 'Raptor Lake Refresh', cores: '8P+16E', score: 95 },
+
+      // Intel Core Ultra Series 2
+      { id: 'cu5-245k', name: 'Intel Core Ultra 5 245K', brand: 'Intel', arch: 'Arrow Lake', cores: '6P+8E', score: 85 },
+      { id: 'cu7-265k', name: 'Intel Core Ultra 7 265K', brand: 'Intel', arch: 'Arrow Lake', cores: '8P+12E', score: 90 },
+      { id: 'cu9-285k', name: 'Intel Core Ultra 9 285K', brand: 'Intel', arch: 'Arrow Lake', cores: '8P+16E', score: 94 },
+    ];
+
+    const GPUS = [
+      // NVIDIA GeForce RTX 30 Series (Ampere)
+      { id: 'rtx-3060-12g', name: 'NVIDIA GeForce RTX 3060 12GB', vendor: 'NVIDIA', series: 'RTX 30', vram: 12, score: 46, fgTier: 'none' },
+      { id: 'rtx-3060-ti', name: 'NVIDIA GeForce RTX 3060 Ti 8GB', vendor: 'NVIDIA', series: 'RTX 30', vram: 8, score: 54, fgTier: 'none' },
+      { id: 'rtx-3070', name: 'NVIDIA GeForce RTX 3070 8GB', vendor: 'NVIDIA', series: 'RTX 30', vram: 8, score: 61, fgTier: 'none' },
+      { id: 'rtx-3080-10g', name: 'NVIDIA GeForce RTX 3080 10GB', vendor: 'NVIDIA', series: 'RTX 30', vram: 10, score: 75, fgTier: 'none' },
+      { id: 'rtx-3090', name: 'NVIDIA GeForce RTX 3090 24GB', vendor: 'NVIDIA', series: 'RTX 30', vram: 24, score: 84, fgTier: 'none' },
+
+      // NVIDIA GeForce RTX 40 Series (Ada Lovelace - DLSS 3 Frame Gen)
+      { id: 'rtx-4060', name: 'NVIDIA GeForce RTX 4060 8GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 8, score: 56, fgTier: 'fg2x' },
+      { id: 'rtx-4060-ti-16g', name: 'NVIDIA GeForce RTX 4060 Ti 16GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 16, score: 66, fgTier: 'fg2x' },
+      { id: 'rtx-4070', name: 'NVIDIA GeForce RTX 4070 12GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 12, score: 77, fgTier: 'fg2x' },
+      { id: 'rtx-4070-super', name: 'NVIDIA GeForce RTX 4070 SUPER 12GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 12, score: 86, fgTier: 'fg2x' },
+      { id: 'rtx-4070-ti-super', name: 'NVIDIA GeForce RTX 4070 Ti SUPER 16GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 16, score: 94, fgTier: 'fg2x' },
+      { id: 'rtx-4080-super', name: 'NVIDIA GeForce RTX 4080 SUPER 16GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 16, score: 105, fgTier: 'fg2x' },
+      { id: 'rtx-4090', name: 'NVIDIA GeForce RTX 4090 24GB', vendor: 'NVIDIA', series: 'RTX 40', vram: 24, score: 132, fgTier: 'fg2x' },
+
+      // NVIDIA GeForce RTX 50 Series (Blackwell - DLSS 4 Multi-Frame Gen)
+      { id: 'rtx-5060', name: 'NVIDIA GeForce RTX 5060 8GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 8, score: 65, fgTier: 'mfg' },
+      { id: 'rtx-5060-ti-16g', name: 'NVIDIA GeForce RTX 5060 Ti 16GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 16, score: 76, fgTier: 'mfg' },
+      { id: 'rtx-5070', name: 'NVIDIA GeForce RTX 5070 12GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 12, score: 89, fgTier: 'mfg' },
+      { id: 'rtx-5070-ti', name: 'NVIDIA GeForce RTX 5070 Ti 16GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 16, score: 104, fgTier: 'mfg' },
+      { id: 'rtx-5080', name: 'NVIDIA GeForce RTX 5080 16GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 16, score: 118, fgTier: 'mfg' },
+      { id: 'rtx-5090', name: 'NVIDIA GeForce RTX 5090 32GB', vendor: 'NVIDIA', series: 'RTX 50', vram: 32, score: 158, fgTier: 'mfg' },
+
+      // AMD Radeon RX 6000 Series (RDNA 2)
+      { id: 'rx-6600', name: 'AMD Radeon RX 6600 8GB', vendor: 'AMD', series: 'RX 6000', vram: 8, score: 45, fgTier: 'fsr-fg' },
+      { id: 'rx-6700-xt', name: 'AMD Radeon RX 6700 XT 12GB', vendor: 'AMD', series: 'RX 6000', vram: 12, score: 60, fgTier: 'fsr-fg' },
+      { id: 'rx-6800-xt', name: 'AMD Radeon RX 6800 XT 16GB', vendor: 'AMD', series: 'RX 6000', vram: 16, score: 75, fgTier: 'fsr-fg' },
+      { id: 'rx-6950-xt', name: 'AMD Radeon RX 6950 XT 16GB', vendor: 'AMD', series: 'RX 6000', vram: 16, score: 85, fgTier: 'fsr-fg' },
+
+      // AMD Radeon RX 7000 Series (RDNA 3)
+      { id: 'rx-7600', name: 'AMD Radeon RX 7600 8GB', vendor: 'AMD', series: 'RX 7000', vram: 8, score: 55, fgTier: 'fsr-fg' },
+      { id: 'rx-7700-xt', name: 'AMD Radeon RX 7700 XT 12GB', vendor: 'AMD', series: 'RX 7000', vram: 12, score: 71, fgTier: 'fsr-fg' },
+      { id: 'rx-7800-xt', name: 'AMD Radeon RX 7800 XT 16GB', vendor: 'AMD', series: 'RX 7000', vram: 16, score: 81, fgTier: 'fsr-fg' },
+      { id: 'rx-7900-gre', name: 'AMD Radeon RX 7900 GRE 16GB', vendor: 'AMD', series: 'RX 7000', vram: 16, score: 87, fgTier: 'fsr-fg' },
+      { id: 'rx-7900-xt', name: 'AMD Radeon RX 7900 XT 20GB', vendor: 'AMD', series: 'RX 7000', vram: 20, score: 99, fgTier: 'fsr-fg' },
+      { id: 'rx-7900-xtx', name: 'AMD Radeon RX 7900 XTX 24GB', vendor: 'AMD', series: 'RX 7000', vram: 24, score: 112, fgTier: 'fsr-fg' },
+
+      // AMD Radeon RX 9000 Series (RDNA 4)
+      { id: 'rx-9060-xt-16g', name: 'AMD Radeon RX 9060 XT 16GB', vendor: 'AMD', series: 'RX 9000', vram: 16, score: 74, fgTier: 'fsr-fg' },
+      { id: 'rx-9070', name: 'AMD Radeon RX 9070 16GB', vendor: 'AMD', series: 'RX 9000', vram: 16, score: 92, fgTier: 'fsr-fg' },
+      { id: 'rx-9070-xt', name: 'AMD Radeon RX 9070 XT 16GB', vendor: 'AMD', series: 'RX 9000', vram: 16, score: 103, fgTier: 'fsr-fg' },
+    ];
+
+    const RAM_PROFILES = {
+      'ddr4-3200': { label: 'DDR4-3200', type: 'DDR4', cpuBoost: 0.94, onePctBoost: 0.92, note: 'Baseline DDR4-3200' },
+      'ddr4-3600': { label: 'DDR4-3600', type: 'DDR4', cpuBoost: 0.97, onePctBoost: 0.96, note: 'Tuned DDR4-3600' },
+      'ddr5-5600': { label: 'DDR5-5600', type: 'DDR5', cpuBoost: 1.00, onePctBoost: 1.00, note: 'Standard DDR5-5600' },
+      'ddr5-6000': { label: 'DDR5-6000', type: 'DDR5', cpuBoost: 1.03, onePctBoost: 1.04, note: 'DDR5-6000 Sweet Spot' },
+      'ddr5-7200': { label: 'DDR5-7200+', type: 'DDR5', cpuBoost: 1.05, onePctBoost: 1.06, note: 'High-Speed DDR5' },
+    };
+
+    const RESOLUTION_CONFIG = {
+      '1080p': { gpuScale: 1.38, cpuWeight: 0.62, vramMult: 0.82 },
+      '1440p': { gpuScale: 1.00, cpuWeight: 0.42, vramMult: 1.00 },
+      '4K':    { gpuScale: 0.56, cpuWeight: 0.24, vramMult: 1.35 },
+    };
+
+    const QUALITY_CONFIG = {
+      low:    { gpuMult: 1.42, cpuMult: 1.12, vramMult: 0.72, label: 'Low' },
+      medium: { gpuMult: 1.18, cpuMult: 1.05, vramMult: 0.88, label: 'Medium' },
+      high:   { gpuMult: 1.00, cpuMult: 1.00, vramMult: 1.00, label: 'High' },
+      ultra:  { gpuMult: 0.78, cpuMult: 0.94, vramMult: 1.22, label: 'Ultra' },
+    };
+
+    // Vendor-locked upscaling & frame gen definitions
+    const VENDOR_OPTIONS = {
+      NVIDIA: {
+        upscale: [
+          { id: 'off', label: 'Off (Native)', mult: 1.00 },
+          { id: 'dlss-q', label: 'DLSS Quality', mult: 1.24 },
+          { id: 'dlss-b', label: 'DLSS Balanced', mult: 1.36 },
+          { id: 'dlss-p', label: 'DLSS Performance', mult: 1.50 },
+        ],
+        fgByTier: (tier) => {
+          if (tier === 'mfg') {
+            return [
+              { id: 'fg-off', label: 'Frame Gen Off', mult: 1.00, latencyNote: 'Native Reflex' },
+              { id: 'dlss-fg-2x', label: 'DLSS Frame Gen (2x)', mult: 1.72, latencyNote: '+FG Latency' },
+              { id: 'dlss-mfg-3x', label: 'DLSS Multi-FG (3x)', mult: 2.35, latencyNote: 'MFG 3x' },
+              { id: 'dlss-mfg-4x', label: 'DLSS Multi-FG (4x)', mult: 2.95, latencyNote: 'MFG 4x' },
+            ];
+          }
+          if (tier === 'fg2x') {
+            return [
+              { id: 'fg-off', label: 'Frame Gen Off', mult: 1.00, latencyNote: 'Native Reflex' },
+              { id: 'dlss-fg-2x', label: 'DLSS Frame Gen (2x)', mult: 1.70, latencyNote: '+FG Latency' },
+            ];
+          }
+          return [
+            { id: 'fg-off', label: 'DLSS FG Unavailable (RTX 30)', mult: 1.00, latencyNote: 'Upscale Only' },
+          ];
+        }
+      },
+      AMD: {
+        upscale: [
+          { id: 'off', label: 'Off (Native)', mult: 1.00 },
+          { id: 'fsr-q', label: 'FSR Quality', mult: 1.23 },
+          { id: 'fsr-b', label: 'FSR Balanced', mult: 1.35 },
+          { id: 'fsr-p', label: 'FSR Performance', mult: 1.48 },
+        ],
+        fgByTier: () => [
+          { id: 'fg-off', label: 'FSR Frame Gen Off', mult: 1.00, latencyNote: 'Native Anti-Lag' },
+          { id: 'fsr-fg-on', label: 'AMD FSR Frame Gen (2x)', mult: 1.66, latencyNote: '+FSR FG' },
+        ]
+      }
+    };
+
+    const GAMES = [
+      { id: 'cs2', name: 'Counter-Strike 2', genre: 'Competitive FPS', baseFps1440High: 245, cpuHeavy: 0.78, gpuHeavy: 0.22, vramBase: 5.5, demand: 2, palette: ['#f59e0b', '#1e293b'], badge: 'CS2', emblem: 'crosshair' },
+      { id: 'valorant', name: 'VALORANT', genre: 'Competitive FPS', baseFps1440High: 340, cpuHeavy: 0.84, gpuHeavy: 0.16, vramBase: 4.0, demand: 1, palette: ['#f43f5e', '#0f172a'], badge: 'VAL', emblem: 'bolt' },
+      { id: 'r6-siege', name: 'Rainbow Six Siege', genre: 'Competitive FPS', baseFps1440High: 265, cpuHeavy: 0.68, gpuHeavy: 0.32, vramBase: 5.8, demand: 2, palette: ['#38bdf8', '#0f172a'], badge: 'R6S', emblem: 'shield' },
+      { id: 'overwatch2', name: 'Overwatch 2', genre: 'Competitive FPS', baseFps1440High: 230, cpuHeavy: 0.62, gpuHeavy: 0.38, vramBase: 6.0, demand: 2, palette: ['#fb923c', '#1e1b4b'], badge: 'OW2', emblem: 'bolt' },
+      { id: 'marvel-rivals', name: 'Marvel Rivals', genre: 'Competitive FPS', baseFps1440High: 124, cpuHeavy: 0.48, gpuHeavy: 0.52, vramBase: 9.2, demand: 4, palette: ['#ef4444', '#1e1b4b'], badge: 'MR', emblem: 'shield' },
+      { id: 'bo6', name: 'Call of Duty: Black Ops 6', genre: 'Competitive FPS', baseFps1440High: 144, cpuHeavy: 0.48, gpuHeavy: 0.52, vramBase: 9.4, demand: 4, palette: ['#ea580c', '#090d16'], badge: 'BO6', emblem: 'crosshair' },
+      { id: 'warzone', name: 'Call of Duty: Warzone', genre: 'Battle Royale', baseFps1440High: 128, cpuHeavy: 0.54, gpuHeavy: 0.46, vramBase: 9.5, demand: 4, palette: ['#10b981', '#064e3b'], badge: 'WZ', emblem: 'crosshair' },
+      { id: 'apex', name: 'Apex Legends', genre: 'Battle Royale', baseFps1440High: 175, cpuHeavy: 0.52, gpuHeavy: 0.48, vramBase: 7.5, demand: 3, palette: ['#dc2626', '#1f2937'], badge: 'APEX', emblem: 'flame' },
+      { id: 'fortnite', name: 'Fortnite (DX12 High)', genre: 'Battle Royale', baseFps1440High: 132, cpuHeavy: 0.56, gpuHeavy: 0.44, vramBase: 8.5, demand: 4, palette: ['#3b82f6', '#1e1b4b'], badge: 'FN', emblem: 'bolt' },
+      { id: 'helldivers2', name: 'Helldivers 2', genre: 'Action Adventure', baseFps1440High: 102, cpuHeavy: 0.52, gpuHeavy: 0.48, vramBase: 8.8, demand: 4, palette: ['#eab308', '#18181b'], badge: 'HD2', emblem: 'shield' },
+      { id: 'cyberpunk', name: 'Cyberpunk 2077', genre: 'Open World RPG', baseFps1440High: 88, cpuHeavy: 0.35, gpuHeavy: 0.65, vramBase: 10.5, demand: 5, palette: ['#facc15', '#0284c7'], badge: 'CP77', emblem: 'bolt' },
+      { id: 'gta-v', name: 'Grand Theft Auto V', genre: 'Open World RPG', baseFps1440High: 146, cpuHeavy: 0.58, gpuHeavy: 0.42, vramBase: 6.5, demand: 2, palette: ['#22c55e', '#14532d'], badge: 'GTAV', emblem: 'wheel' },
+      { id: 'rdr2', name: 'Red Dead Redemption 2', genre: 'Open World RPG', baseFps1440High: 104, cpuHeavy: 0.34, gpuHeavy: 0.66, vramBase: 8.0, demand: 4, palette: ['#b91c1c', '#1c1917'], badge: 'RDR2', emblem: 'flame' },
+      { id: 'witcher3', name: 'The Witcher 3: Next-Gen', genre: 'Open World RPG', baseFps1440High: 98, cpuHeavy: 0.42, gpuHeavy: 0.58, vramBase: 8.6, demand: 4, palette: ['#94a3b8', '#0f172a'], badge: 'TW3', emblem: 'sword' },
+      { id: 'starfield', name: 'Starfield', genre: 'Open World RPG', baseFps1440High: 84, cpuHeavy: 0.50, gpuHeavy: 0.50, vramBase: 9.8, demand: 4, palette: ['#38bdf8', '#1e1b4b'], badge: 'SF', emblem: 'planet' },
+      { id: 'baldurs-gate3', name: "Baldur's Gate 3", genre: 'Open World RPG', baseFps1440High: 116, cpuHeavy: 0.58, gpuHeavy: 0.42, vramBase: 8.4, demand: 3, palette: ['#a855f7', '#1e1b4b'], badge: 'BG3', emblem: 'sword' },
+      { id: 'hogwarts', name: 'Hogwarts Legacy', genre: 'Open World RPG', baseFps1440High: 94, cpuHeavy: 0.44, gpuHeavy: 0.56, vramBase: 10.0, demand: 4, palette: ['#6366f1', '#1e1b4b'], badge: 'HL', emblem: 'bolt' },
+      { id: 'stalker2', name: 'S.T.A.L.K.E.R. 2', genre: 'Open World RPG', baseFps1440High: 78, cpuHeavy: 0.48, gpuHeavy: 0.52, vramBase: 11.0, demand: 5, palette: ['#84cc16', '#1a2e05'], badge: 'ST2', emblem: 'flame' },
+      { id: 'elden-ring', name: 'Elden Ring', genre: 'Action Adventure', baseFps1440High: 96, cpuHeavy: 0.45, gpuHeavy: 0.55, vramBase: 7.5, demand: 3, palette: ['#d97706', '#1c1917'], badge: 'ER', emblem: 'sword' },
+      { id: 'wukong', name: 'Black Myth: Wukong', genre: 'Action Adventure', baseFps1440High: 74, cpuHeavy: 0.33, gpuHeavy: 0.67, vramBase: 11.2, demand: 5, palette: ['#f59e0b', '#451a03'], badge: 'BMW', emblem: 'flame' },
+      { id: 'gow-ragnarok', name: 'God of War Ragnarök', genre: 'Action Adventure', baseFps1440High: 112, cpuHeavy: 0.38, gpuHeavy: 0.62, vramBase: 9.6, demand: 4, palette: ['#0ea5e9', '#082f49'], badge: 'GOW', emblem: 'sword' },
+      { id: 'spiderman', name: 'Spider-Man Remastered', genre: 'Action Adventure', baseFps1440High: 118, cpuHeavy: 0.46, gpuHeavy: 0.54, vramBase: 9.2, demand: 4, palette: ['#ef4444', '#1d4ed8'], badge: 'SMR', emblem: 'shield' },
+      { id: 'alan-wake2', name: 'Alan Wake 2', genre: 'Action Adventure', baseFps1440High: 68, cpuHeavy: 0.30, gpuHeavy: 0.70, vramBase: 11.5, demand: 5, palette: ['#64748b', '#090d16'], badge: 'AW2', emblem: 'flame' },
+      { id: 'sotr', name: 'Shadow of the Tomb Raider', genre: 'Action Adventure', baseFps1440High: 136, cpuHeavy: 0.40, gpuHeavy: 0.60, vramBase: 7.4, demand: 3, palette: ['#14b8a6', '#134e4a'], badge: 'SOTR', emblem: 'crosshair' },
+      { id: 'forza-h5', name: 'Forza Horizon 5', genre: 'Sports & Racing', baseFps1440High: 134, cpuHeavy: 0.36, gpuHeavy: 0.64, vramBase: 8.5, demand: 3, palette: ['#ec4899', '#31102f'], badge: 'FH5', emblem: 'wheel' },
+      { id: 'ea-fc', name: 'EA Sports FC', genre: 'Sports & Racing', baseFps1440High: 158, cpuHeavy: 0.55, gpuHeavy: 0.45, vramBase: 6.8, demand: 3, palette: ['#10b981', '#064e3b'], badge: 'FC', emblem: 'wheel' },
+      { id: 'rust', name: 'Rust', genre: 'Survival & Sandbox', baseFps1440High: 108, cpuHeavy: 0.68, gpuHeavy: 0.32, vramBase: 9.4, demand: 4, palette: ['#ea580c', '#27272a'], badge: 'RUST', emblem: 'flame' },
+      { id: 'minecraft-shaders', name: 'Minecraft (Complementary Shaders)', genre: 'Survival & Sandbox', baseFps1440High: 118, cpuHeavy: 0.54, gpuHeavy: 0.46, vramBase: 7.2, demand: 3, palette: ['#22c55e', '#1e293b'], badge: 'MC', emblem: 'cube' },
+    ];
+
+    /* ========================================================================
+       2. APPLICATION STATE
+    ======================================================================== */
+    const state = {
+      activeTab: 'estimator',
+      selectedGenre: 'All',
+      estimator: {
+        cpuId: 'r7-7800x3d',
+        gpuId: 'rtx-5070-ti',
+        ramKey: 'ddr5-6000',
+        res: '1440p',
+        quality: 'high',
+        upscale: 'off',
+        fg: 'fg-off',
+      },
+      comparator: {
+        a: { cpuId: 'r7-9800x3d', gpuId: 'rtx-5070-ti', ramKey: 'ddr5-6000', upscale: 'off', fg: 'fg-off' },
+        b: { cpuId: 'r7-7800x3d', gpuId: 'rx-9070-xt', ramKey: 'ddr5-6000', upscale: 'off', fg: 'fg-off' },
+      },
+      latestEstimateAvg: 0,
+      live: {
+        running: true,
+        load: 'medium',
+        samples: [],
+        lastTime: 0,
+        rafId: null,
+        particles: [],
+      }
+    };
+
+    /* ========================================================================
+       3. FPS MODELING ENGINE
+    ======================================================================== */
+    function getCpu(id) {
+      return CPUS.find(c => c.id === id) || CPUS[0];
+    }
+    function getGpu(id) {
+      return GPUS.find(g => g.id === id) || GPUS[0];
+    }
+
+    function getUpscaleMult(vendor, upscaleId) {
+      const list = VENDOR_OPTIONS[vendor]?.upscale || [];
+      return (list.find(u => u.id === upscaleId) || list[0] || { mult: 1 }).mult;
+    }
+
+    function getFgConfig(gpu, fgId) {
+      const list = VENDOR_OPTIONS[gpu.vendor]?.fgByTier(gpu.fgTier) || [];
+      return (list.find(f => f.id === fgId) || list[0] || { mult: 1, latencyNote: 'Native' });
+    }
+
+    /**
+     * Computes realistic average FPS and 1% low FPS for a given game & rig config.
+     */
+    function computeGameFps(game, cfg) {
+      const cpu = getCpu(cfg.cpuId);
+      const gpu = getGpu(cfg.gpuId);
+      const ram = RAM_PROFILES[cfg.ramKey] || RAM_PROFILES['ddr5-6000'];
+      const resCfg = RESOLUTION_CONFIG[cfg.res] || RESOLUTION_CONFIG['1440p'];
+      const qCfg = QUALITY_CONFIG[cfg.quality] || QUALITY_CONFIG['high'];
+
+      // Reference baseline calibrated around ~85 score GPU & ~88 score CPU at 1440p High
+      const gpuNorm = (gpu.score / 85) * resCfg.gpuScale * qCfg.gpuMult;
+      const cpuNorm = (cpu.score / 88) * ram.cpuBoost * qCfg.cpuMult;
+
+      // Blend GPU & CPU scaling based on game profile and resolution
+      const effGpuShare = Math.min(0.88, Math.max(0.18, game.gpuHeavy * (1.16 - resCfg.cpuWeight * 0.25)));
+      const effCpuShare = 1 - effGpuShare;
+
+      // Harmonic-leaning blend prevents one component from infinitely carrying a weak counterpart
+      const rawBlend = Math.pow(gpuNorm, effGpuShare) * Math.pow(cpuNorm, effCpuShare);
+      const bottleneckCap = Math.min(gpuNorm * 1.35, cpuNorm * 1.45);
+      const balancedFactor = Math.min(rawBlend, bottleneckCap);
+
+      // VRAM pressure check
+      const estVramNeeded = game.vramBase * resCfg.vramMult * qCfg.vramMult;
+      let vramPenalty = 1.0;
+      if (gpu.vram < estVramNeeded) {
+        const deficit = (estVramNeeded - gpu.vram) / estVramNeeded;
+        vramPenalty = Math.max(0.58, 1 - deficit * 0.85);
+      }
+
+      // Vendor-specific upscaling & frame generation multipliers
+      const upMult = getUpscaleMult(gpu.vendor, cfg.upscale);
+      const fgCfg = getFgConfig(gpu, cfg.fg);
+
+      const avgFps = Math.max(12, Math.round(game.baseFps1440High * balancedFactor * vramPenalty * upMult * fgCfg.mult));
+
+      // 1% lows reflect CPU/RAM consistency and frame-gen pacing
+      const fgOnePctFactor = fgCfg.mult > 1 ? 0.72 : 0.78;
+      const onePctLow = Math.max(10, Math.round(avgFps * fgOnePctFactor * ram.onePctBoost * (0.9 + (cpu.score / 250))));
+
+      return {
+        avgFps,
+        onePctLow,
+        vramNeeded: Number(estVramNeeded.toFixed(1)),
+        vramTight: gpu.vram < estVramNeeded,
+        bottleneckRatio: gpuNorm / Math.max(0.2, cpuNorm),
+      };
+    }
+
+    function analyzeRigSummary(cfg) {
+      const cpu = getCpu(cfg.cpuId);
+      const gpu = getGpu(cfg.gpuId);
+      const resCfg = RESOLUTION_CONFIG[cfg.res];
+      const qCfg = QUALITY_CONFIG[cfg.quality];
+
+      const gpuPower = (gpu.score / 85) * resCfg.gpuScale * qCfg.gpuMult;
+      const cpuPower = (cpu.score / 88) * (RAM_PROFILES[cfg.ramKey]?.cpuBoost || 1);
+
+      let bottleneckLabel = 'Balanced';
+      let bottleneckColor = 'text-emerald-400';
+      let bottleneckDesc = 'GPU and CPU scale evenly at this resolution.';
+
+      if (gpuPower < cpuPower * 0.76) {
+        bottleneckLabel = 'GPU Bottleneck';
+        bottleneckColor = 'text-sky-400';
+        bottleneckDesc = `${gpu.name.split(' ').slice(-2).join(' ')} limits peak frames before CPU.`;
+      } else if (cpuPower < gpuPower * 0.74) {
+        bottleneckLabel = 'CPU Bottleneck';
+        bottleneckColor = 'text-amber-300';
+        bottleneckDesc = `${cpu.name} caps max/1% FPS ahead of the GPU.`;
+      }
+
+      const peakVram = Number((10.5 * resCfg.vramMult * qCfg.vramMult).toFixed(1));
+      const vramHealthy = gpu.vram >= peakVram;
+
+      const upMult = getUpscaleMult(gpu.vendor, cfg.upscale);
+      const fgCfg = getFgConfig(gpu, cfg.fg);
+      const totalBoost = Number((upMult * fgCfg.mult).toFixed(2));
+
+      return {
+        bottleneckLabel,
+        bottleneckColor,
+        bottleneckDesc,
+        peakVram,
+        vramHealthy,
+        totalBoost,
+        latencyNote: fgCfg.latencyNote,
+        upMult,
+        fgMult: fgCfg.mult,
+      };
+    }
+
+    /* ========================================================================
+       4. UI INITIALIZATION & VENDOR FEATURE GATING
+    ======================================================================== */
+    function initSelectors() {
+      const cpuOptionsHtml = CPUS.map(c => `<option value="${c.id}">${c.name} (${c.cores})</option>`).join('');
+      const gpuOptionsHtml = GPUS.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+      ['est-cpu', 'cmp-a-cpu', 'cmp-b-cpu'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = cpuOptionsHtml;
+      });
+
+      ['est-gpu', 'cmp-a-gpu', 'cmp-b-gpu'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = gpuOptionsHtml;
+      });
+
+      document.getElementById('est-cpu').value = state.estimator.cpuId;
+      document.getElementById('est-gpu').value = state.estimator.gpuId;
+      document.getElementById('est-ram').value = state.estimator.ramKey;
+
+      document.getElementById('cmp-a-cpu').value = state.comparator.a.cpuId;
+      document.getElementById('cmp-a-gpu').value = state.comparator.a.gpuId;
+      document.getElementById('cmp-a-ram').value = state.comparator.a.ramKey;
+
+      document.getElementById('cmp-b-cpu').value = state.comparator.b.cpuId;
+      document.getElementById('cmp-b-gpu').value = state.comparator.b.gpuId;
+      document.getElementById('cmp-b-ram').value = state.comparator.b.ramKey;
+
+      syncVendorControls('estimator');
+      syncVendorControls('a');
+      syncVendorControls('b');
+      renderGenrePills();
+    }
+
+    /**
+     * Strictly enforces NVIDIA vs AMD feature gating on upscaling and frame generation.
+     */
+    function syncVendorControls(target) {
+      if (target === 'estimator') {
+        const gpu = getGpu(document.getElementById('est-gpu').value);
+        const vendorSuite = VENDOR_OPTIONS[gpu.vendor];
+        const upSelect = document.getElementById('est-upscale');
+        const fgSelect = document.getElementById('est-fg');
+        const panel = document.getElementById('est-vendor-panel');
+        const dot = document.getElementById('est-vendor-dot');
+        const title = document.getElementById('est-vendor-title');
+        const lockNote = document.getElementById('est-vendor-lock-note');
+        const pill = document.getElementById('est-vendor-pill');
+
+        const prevUp = state.estimator.upscale;
+        const prevFg = state.estimator.fg;
+
+        upSelect.innerHTML = vendorSuite.upscale.map(u => `<option value="${u.id}">${u.label}</option>`).join('');
+        const fgList = vendorSuite.fgByTier(gpu.fgTier);
+        fgSelect.innerHTML = fgList.map(f => `<option value="${f.id}">${f.label}</option>`).join('');
+        fgSelect.disabled = gpu.vendor === 'NVIDIA' && gpu.fgTier === 'none';
+
+        upSelect.value = vendorSuite.upscale.some(u => u.id === prevUp) ? prevUp : 'off';
+        fgSelect.value = (!fgSelect.disabled && fgList.some(f => f.id === prevFg)) ? prevFg : fgList[0].id;
+
+        if (gpu.vendor === 'NVIDIA') {
+          panel.className = 'lg:col-span-5 rounded-xl p-3.5 border border-lime-500/35 bg-lime-950/15 transition-all space-y-3 shadow-nvglow';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-nvidia';
+          title.textContent = 'NVIDIA RTX Suite (DLSS / FG)';
+          lockNote.textContent = 'AMD FSR locked';
+          pill.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-lime-500/15 text-lime-300 border border-lime-500/35';
+          pill.textContent = 'NVIDIA GeForce';
+          document.getElementById('est-upscale-label').textContent = 'NVIDIA DLSS Super Res';
+          document.getElementById('est-fg-label').textContent = gpu.fgTier === 'mfg' ? 'DLSS Frame Gen / MFG' : 'DLSS Frame Generation';
+        } else {
+          panel.className = 'lg:col-span-5 rounded-xl p-3.5 border border-red-500/35 bg-red-950/15 transition-all space-y-3 shadow-amdglow';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amd';
+          title.textContent = 'AMD Radeon Suite (FSR / FG)';
+          lockNote.textContent = 'NVIDIA DLSS locked';
+          pill.className = 'text-xs font-mono px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/35';
+          pill.textContent = 'AMD Radeon';
+          document.getElementById('est-upscale-label').textContent = 'AMD FSR Upscaling';
+          document.getElementById('est-fg-label').textContent = 'AMD FSR Frame Gen';
+        }
+      } else {
+        const prefix = `cmp-${target}`;
+        const gpu = getGpu(document.getElementById(`${prefix}-gpu`).value);
+        const vendorSuite = VENDOR_OPTIONS[gpu.vendor];
+        const upSelect = document.getElementById(`${prefix}-up`);
+        const fgSelect = document.getElementById(`${prefix}-fg`);
+        const badge = document.getElementById(`${prefix}-vendor-badge`);
+
+        const prevUp = upSelect.value;
+        const prevFg = fgSelect.value;
+
+        upSelect.innerHTML = vendorSuite.upscale.map(u => `<option value="${u.id}">${u.label}</option>`).join('');
+        const fgList = vendorSuite.fgByTier(gpu.fgTier);
+        fgSelect.innerHTML = fgList.map(f => `<option value="${f.id}">${f.label}</option>`).join('');
+        fgSelect.disabled = gpu.vendor === 'NVIDIA' && gpu.fgTier === 'none';
+
+        upSelect.value = vendorSuite.upscale.some(u => u.id === prevUp) ? prevUp : 'off';
+        fgSelect.value = (!fgSelect.disabled && fgList.some(f => f.id === prevFg)) ? prevFg : fgList[0].id;
+
+        if (gpu.vendor === 'NVIDIA') {
+          badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-lime-500/15 text-lime-300 border border-lime-500/30';
+          badge.textContent = 'NVIDIA Only';
+          document.getElementById(`${prefix}-up-label`).textContent = 'DLSS';
+          document.getElementById(`${prefix}-fg-label`).textContent = 'DLSS FG';
+        } else {
+          badge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30';
+          badge.textContent = 'AMD Only';
+          document.getElementById(`${prefix}-up-label`).textContent = 'FSR';
+          document.getElementById(`${prefix}-fg-label`).textContent = 'FSR FG';
+        }
+      }
+    }
+
+    function onEstimatorGpuChange() {
+      syncVendorControls('estimator');
+      recalculateEstimator();
+    }
+
+    function onComparatorGpuChange(side) {
+      syncVendorControls(side);
+      renderComparator();
+    }
+
+    function setEstimatorRes(res) {
+      state.estimator.res = res;
+      document.querySelectorAll('.est-res-btn').forEach(btn => {
+        const active = btn.dataset.res === res;
+        btn.className = `est-res-btn py-2 rounded-lg text-xs font-mono font-semibold transition cursor-pointer ${
+          active ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+        }`;
+      });
+      recalculateEstimator();
+    }
+
+    function setEstimatorQuality(q) {
+      state.estimator.quality = q;
+      document.querySelectorAll('.est-q-btn').forEach(btn => {
+        const active = btn.dataset.q === q;
+        btn.className = `est-q-btn py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+          active ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'
+        }`;
+      });
+      recalculateEstimator();
+    }
+
+    function applyPresetRig(preset) {
+      if (preset === 'competitive') {
+        state.estimator = { cpuId: 'r7-9800x3d', gpuId: 'rx-9070-xt', ramKey: 'ddr5-6000', res: '1080p', quality: 'low', upscale: 'off', fg: 'fg-off' };
+      } else if (preset === 'midrange') {
+        state.estimator = { cpuId: 'r5-7600', gpuId: 'rtx-4070-super', ramKey: 'ddr5-6000', res: '1440p', quality: 'high', upscale: 'dlss-q', fg: 'fg-off' };
+      } else {
+        state.estimator = { cpuId: 'r9-9950x3d', gpuId: 'rtx-5090', ramKey: 'ddr5-7200', res: '4K', quality: 'ultra', upscale: 'dlss-q', fg: 'dlss-mfg-3x' };
+      }
+
+      document.getElementById('est-cpu').value = state.estimator.cpuId;
+      document.getElementById('est-gpu').value = state.estimator.gpuId;
+      document.getElementById('est-ram').value = state.estimator.ramKey;
+      syncVendorControls('estimator');
+      document.getElementById('est-upscale').value = state.estimator.upscale;
+      document.getElementById('est-fg').value = state.estimator.fg;
+      setEstimatorRes(state.estimator.res);
+      setEstimatorQuality(state.estimator.quality);
+      showToast(`Applied ${preset.toUpperCase()} preset`);
+    }
+
+    /* ========================================================================
+       5. RENDERING ESTIMATOR KPIs & GAMES GRID
+    ======================================================================== */
+    function readEstimatorState() {
+      const cpuId = document.getElementById('est-cpu').value;
+      const gpuId = document.getElementById('est-gpu').value;
+      const ramKey = document.getElementById('est-ram').value;
+      const upscale = document.getElementById('est-upscale').value;
+      const fg = document.getElementById('est-fg').value;
+
+      state.estimator.cpuId = cpuId;
+      state.estimator.gpuId = gpuId;
+      state.estimator.ramKey = ramKey;
+      state.estimator.upscale = upscale;
+      state.estimator.fg = fg;
+
+      const cpu = getCpu(cpuId);
+      const gpu = getGpu(gpuId);
+      const ram = RAM_PROFILES[ramKey];
+
+      document.getElementById('est-cpu-tag').textContent = `${cpu.arch} • ${cpu.cores}`;
+      document.getElementById('est-gpu-vram').textContent = `${gpu.vram} GB VRAM`;
+      document.getElementById('est-ram-impact').textContent = ram.note;
+
+      return { ...state.estimator };
+    }
+
+    function recalculateEstimator() {
+      const cfg = readEstimatorState();
+      const gpu = getGpu(cfg.gpuId);
+      const summary = analyzeRigSummary(cfg);
+
+      const results = GAMES.map(game => ({
+        game,
+        ...computeGameFps(game, cfg),
+      }));
+
+      const avgAll = Math.round(results.reduce((acc, r) => acc + r.avgFps, 0) / results.length);
+      const avg1Pct = Math.round(results.reduce((acc, r) => acc + r.onePctLow, 0) / results.length);
+      state.latestEstimateAvg = avgAll;
+
+      document.getElementById('kpi-avg-fps').textContent = `${avgAll} FPS`;
+      document.getElementById('kpi-avg-1pct').textContent = `1% low: ${avg1Pct}`;
+      document.getElementById('kpi-avg-sub').textContent = `Across ${GAMES.length} benchmarked titles`;
+      document.getElementById('mobile-header-badge').textContent = `${avgAll} FPS Avg`;
+
+      const bnEl = document.getElementById('kpi-bottleneck-label');
+      bnEl.textContent = summary.bottleneckLabel;
+      bnEl.className = `text-xl font-bold ${summary.bottleneckColor}`;
+      document.getElementById('kpi-bottleneck-desc').textContent = summary.bottleneckDesc;
+
+      document.getElementById('kpi-vram-status').textContent = `${gpu.vram} GB / ~${summary.peakVram} GB`;
+      const vramBadge = document.getElementById('kpi-vram-badge');
+      if (summary.vramHealthy) {
+        vramBadge.textContent = 'Healthy';
+        vramBadge.className = 'text-xs font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300';
+      } else {
+        vramBadge.textContent = 'VRAM Tight';
+        vramBadge.className = 'text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300';
+      }
+
+      document.getElementById('kpi-boost-mult').textContent = `${summary.totalBoost.toFixed(2)}x`;
+      document.getElementById('kpi-latency-note').textContent = summary.latencyNote;
+      document.getElementById('kpi-boost-desc').textContent =
+        summary.totalBoost > 1.01
+          ? `Upscaling (${summary.upMult.toFixed(2)}x) × FG (${summary.fgMult.toFixed(2)}x)`
+          : 'Running at native resolution without frame generation';
+
+      renderGamesGrid(results);
+    }
+
+    function renderGenrePills() {
+      const genres = ['All', ...new Set(GAMES.map(g => g.genre))];
+      const container = document.getElementById('genre-pills');
+      container.innerHTML = genres.map(g => {
+        const active = g === state.selectedGenre;
+        return `
+          <button
+            type="button"
+            onclick="selectGenre('${g.replace(/'/g, "\\'")}')"
+            class="px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer border ${
+              active
+                ? 'bg-sky-500 text-slate-950 border-sky-400 font-semibold'
+                : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-white'
+            }"
+          >${g}</button>
+        `;
+      }).join('');
+    }
+
+    function selectGenre(genre) {
+      state.selectedGenre = genre;
+      renderGenrePills();
+      renderGamesGrid();
+    }
+
+    function getSmoothnessBadge(fps) {
+      if (fps >= 144) return { label: 'Ultra Smooth (144Hz+)', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', bar: 'bg-emerald-400', pct: 100 };
+      if (fps >= 90)  return { label: 'High Refresh (90+ FPS)', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30', bar: 'bg-sky-400', pct: Math.min(92, Math.round((fps / 144) * 100)) };
+      if (fps >= 60)  return { label: 'Smooth 60+ FPS', cls: 'bg-teal-500/15 text-teal-300 border-teal-500/30', bar: 'bg-teal-400', pct: Math.min(72, Math.round((fps / 144) * 100)) };
+      if (fps >= 40)  return { label: 'Playable (Lower Preset)', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: 'bg-amber-400', pct: Math.min(48, Math.round((fps / 144) * 100)) };
+      return { label: 'Heavy / Turn Down Settings', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: 'bg-rose-400', pct: 22 };
+    }
+
+    /**
+     * Generates a self-contained, crisp SVG cover art data-URI for every game so
+     * cards and comparator rows always show vivid artwork with zero broken images.
+     */
+    const GAME_ART_CACHE = {};
+    function getGameCoverArt(game) {
+      if (GAME_ART_CACHE[game.id]) return GAME_ART_CACHE[game.id];
+      const [c1, c2] = game.palette || ['#38bdf8', '#0f172a'];
+      const emblemMap = {
+        crosshair: '<circle cx="290" cy="70" r="28" fill="none" stroke="white" stroke-opacity="0.22" stroke-width="3"/><line x1="290" y1="32" x2="290" y2="108" stroke="white" stroke-opacity="0.22" stroke-width="2.5"/><line x1="252" y1="70" x2="328" y2="70" stroke="white" stroke-opacity="0.22" stroke-width="2.5"/>',
+        bolt: '<polygon points="295,28 265,74 288,74 278,112 315,64 291,64" fill="white" fill-opacity="0.18"/>',
+        shield: '<path d="M290 30 L322 44 V72 C322 93 307 106 290 113 C273 106 258 93 258 72 V44 Z" fill="white" fill-opacity="0.16"/>',
+        flame: '<path d="M292 28 C306 46 318 58 318 78 C318 96 305 110 288 110 C271 110 260 96 260 80 C260 68 268 58 274 52 C273 62 279 67 284 67 C281 53 286 40 292 28 Z" fill="white" fill-opacity="0.18"/>',
+        sword: '<path d="M262 102 L314 36 L322 42 L270 108 Z M264 84 L286 102 L281 108 L259 90 Z" fill="white" fill-opacity="0.2"/>',
+        wheel: '<circle cx="290" cy="70" r="30" fill="none" stroke="white" stroke-opacity="0.2" stroke-width="6"/><circle cx="290" cy="70" r="9" fill="white" fill-opacity="0.22"/>',
+        planet: '<circle cx="290" cy="70" r="24" fill="white" fill-opacity="0.18"/><ellipse cx="290" cy="70" rx="44" ry="12" transform="rotate(-22 290 70)" fill="none" stroke="white" stroke-opacity="0.26" stroke-width="3"/>',
+        cube: '<polygon points="290,32 324,51 324,89 290,108 256,89 256,51" fill="white" fill-opacity="0.16" stroke="white" stroke-opacity="0.25" stroke-width="2"/>',
+      };
+      const iconSvg = emblemMap[game.emblem] || emblemMap.bolt;
+      const safeTitle = game.name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeGenre = game.genre.replace(/&/g, '&amp;');
+
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" width="360" height="140">
+          <defs>
+            <linearGradient id="g-${game.id}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${c1}" stop-opacity="0.92"/>
+              <stop offset="55%" stop-color="${c2}" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#070a12" stop-opacity="1"/>
+            </linearGradient>
+            <pattern id="p-${game.id}" width="18" height="18" patternUnits="userSpaceOnUse">
+              <path d="M 18 0 L 0 0 0 18" fill="none" stroke="white" stroke-opacity="0.06" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="360" height="140" fill="url(#g-${game.id})"/>
+          <rect width="360" height="140" fill="url(#p-${game.id})"/>
+          <circle cx="315" cy="25" r="78" fill="${c1}" fill-opacity="0.22"/>
+          ${iconSvg}
+          <rect x="18" y="18" width="54" height="22" rx="6" fill="#090d16" fill-opacity="0.65" stroke="white" stroke-opacity="0.2"/>
+          <text x="45" y="33" text-anchor="middle" fill="white" font-family="Inter, sans-serif" font-weight="800" font-size="11" letter-spacing="1">${game.badge}</text>
+          <text x="18" y="96" fill="white" font-family="Inter, sans-serif" font-weight="800" font-size="17">${safeTitle}</text>
+          <text x="18" y="117" fill="#cbd5e1" font-family="Inter, sans-serif" font-weight="600" font-size="11" opacity="0.9">${safeGenre.toUpperCase()}</text>
+        </svg>
+      `.trim();
+
+      const uri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+      GAME_ART_CACHE[game.id] = uri;
+      return uri;
+    }
+
+    function renderGamesGrid(precomputed) {
+      const cfg = state.estimator;
+      const query = (document.getElementById('game-search').value || '').trim().toLowerCase();
+      const sortBy = document.getElementById('game-sort').value;
+
+      let list = precomputed || GAMES.map(game => ({ game, ...computeGameFps(game, cfg) }));
+
+      if (state.selectedGenre !== 'All') {
+        list = list.filter(item => item.game.genre === state.selectedGenre);
+      }
+      if (query) {
+        list = list.filter(item =>
+          item.game.name.toLowerCase().includes(query) ||
+          item.game.genre.toLowerCase().includes(query) ||
+          item.game.badge.toLowerCase().includes(query)
+        );
+      }
+
+      list.sort((a, b) => {
+        if (sortBy === 'fps-desc') return b.avgFps - a.avgFps;
+        if (sortBy === 'fps-asc') return a.avgFps - b.avgFps;
+        if (sortBy === 'name-asc') return a.game.name.localeCompare(b.game.name);
+        if (sortBy === 'demand-desc') return b.game.demand - a.game.demand;
+        return 0;
+      });
+
+      const grid = document.getElementById('games-grid');
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full glass-card rounded-2xl p-8 text-center space-y-2">
+            <p class="text-sm font-semibold text-white">No matching games found</p>
+            <p class="text-xs text-slate-400">Try clearing your search filter or switching back to "All" genres.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = list.map(({ game, avgFps, onePctLow, vramNeeded, vramTight }) => {
+        const badge = getSmoothnessBadge(avgFps);
+        const coverUri = getGameCoverArt(game);
+        return `
+          <article class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between hover:border-slate-500/80 transition group">
+            <!-- Game Cover Artwork Banner -->
+            <div class="relative h-32 w-full overflow-hidden bg-slate-900 border-b border-slate-800/80">
+              <img
+                src="${coverUri}"
+                alt="${game.name} cover artwork"
+                loading="lazy"
+                class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+              />
+              <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-slate-950/80 backdrop-blur-sm border border-slate-700/80 text-[11px] font-mono ${vramTight ? 'text-amber-300' : 'text-slate-200'}">
+                ~${vramNeeded}GB VRAM${vramTight ? '!' : ''}
+              </div>
+            </div>
+
+            <!-- Card Body & FPS Readout -->
+            <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-medium text-slate-400">${game.genre}</span>
+                  <span class="text-[11px] font-mono text-slate-500">Demand ${'●'.repeat(game.demand)}${'○'.repeat(5 - game.demand)}</span>
+                </div>
+                <h3 class="text-base font-bold text-white leading-snug">${game.name}</h3>
+                <span class="inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${badge.cls}">
+                  ${badge.label}
+                </span>
+              </div>
+
+              <div class="space-y-2 pt-1">
+                <div class="flex items-baseline justify-between">
+                  <div>
+                    <span class="text-2xl font-extrabold font-mono text-white">${avgFps}</span>
+                    <span class="text-xs font-mono text-slate-400 ml-1">AVG FPS</span>
+                  </div>
+                  <div class="text-xs font-mono text-slate-400">
+                    1% Low: <span class="text-slate-200 font-semibold">${onePctLow}</span>
+                  </div>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full rounded-full ${badge.bar} transition-all duration-300" style="width: ${badge.pct}%"></div>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    /* ========================================================================
+       6. BUILD COMPARATOR LOGIC
+    ======================================================================== */
+    function readSideConfig(side) {
+      const prefix = `cmp-${side}`;
+      const res = document.getElementById('cmp-res').value;
+      const quality = document.getElementById('cmp-quality').value;
+      return {
+        cpuId: document.getElementById(`${prefix}-cpu`).value,
+        gpuId: document.getElementById(`${prefix}-gpu`).value,
+        ramKey: document.getElementById(`${prefix}-ram`).value,
+        upscale: document.getElementById(`${prefix}-up`).value,
+        fg: document.getElementById(`${prefix}-fg`).value,
+        res,
+        quality,
+      };
+    }
+
+    function applyComparisonScenario(mode) {
+      if (mode === 'nv-vs-amd') {
+        document.getElementById('cmp-a-cpu').value = 'r7-9800x3d';
+        document.getElementById('cmp-a-gpu').value = 'rtx-5070-ti';
+        document.getElementById('cmp-a-ram').value = 'ddr5-6000';
+        syncVendorControls('a');
+        document.getElementById('cmp-a-up').value = 'dlss-q';
+        document.getElementById('cmp-a-fg').value = 'dlss-mfg-3x';
+
+        document.getElementById('cmp-b-cpu').value = 'r7-9800x3d';
+        document.getElementById('cmp-b-gpu').value = 'rx-9070-xt';
+        document.getElementById('cmp-b-ram').value = 'ddr5-6000';
+        syncVendorControls('b');
+        document.getElementById('cmp-b-up').value = 'fsr-q';
+        document.getElementById('cmp-b-fg').value = 'fsr-fg-on';
+      } else if (mode === 'ddr4-vs-ddr5') {
+        document.getElementById('cmp-a-cpu').value = 'r7-5700x3d';
+        document.getElementById('cmp-a-gpu').value = 'rtx-4070-super';
+        document.getElementById('cmp-a-ram').value = 'ddr4-3200';
+        syncVendorControls('a');
+        document.getElementById('cmp-a-up').value = 'off';
+        document.getElementById('cmp-a-fg').value = 'fg-off';
+
+        document.getElementById('cmp-b-cpu').value = 'r7-7800x3d';
+        document.getElementById('cmp-b-gpu').value = 'rtx-4070-super';
+        document.getElementById('cmp-b-ram').value = 'ddr5-6000';
+        syncVendorControls('b');
+        document.getElementById('cmp-b-up').value = 'off';
+        document.getElementById('cmp-b-fg').value = 'fg-off';
+      }
+      renderComparator();
+      showToast('Loaded comparison scenario');
+    }
+
+    function copyCurrentBuildToB() {
+      const est = state.estimator;
+      document.getElementById('cmp-b-cpu').value = est.cpuId;
+      document.getElementById('cmp-b-gpu').value = est.gpuId;
+      document.getElementById('cmp-b-ram').value = est.ramKey;
+      syncVendorControls('b');
+      document.getElementById('cmp-b-up').value = est.upscale;
+      document.getElementById('cmp-b-fg').value = est.fg;
+      renderComparator();
+      showToast('Cloned Estimator rig into Build B');
+    }
+
+    function renderComparator() {
+      const cfgA = readSideConfig('a');
+      const cfgB = readSideConfig('b');
+
+      const sumA = analyzeRigSummary(cfgA);
+      const sumB = analyzeRigSummary(cfgB);
+
+      document.getElementById('cmp-a-note').textContent = `${sumA.bottleneckLabel} • Boost ${sumA.totalBoost.toFixed(2)}x`;
+      document.getElementById('cmp-b-note').textContent = `${sumB.bottleneckLabel} • Boost ${sumB.totalBoost.toFixed(2)}x`;
+
+      let winsA = 0;
+      let winsB = 0;
+      let totalA = 0;
+      let totalB = 0;
+
+      const rowsHtml = GAMES.map(game => {
+        const resA = computeGameFps(game, cfgA);
+        const resB = computeGameFps(game, cfgB);
+        totalA += resA.avgFps;
+        totalB += resB.avgFps;
+
+        const diff = resA.avgFps - resB.avgFps;
+        if (diff > 0) winsA++;
+        else if (diff < 0) winsB++;
+
+        const pctDiff = resB.avgFps > 0 ? Math.round(((resA.avgFps - resB.avgFps) / resB.avgFps) * 100) : 0;
+        const deltaText = diff === 0
+          ? `<span class="font-mono text-xs text-slate-400">0 FPS (Tie)</span>`
+          : diff > 0
+            ? `<span class="font-mono text-xs font-semibold text-sky-400">+${diff} FPS (+${pctDiff}%)</span>`
+            : `<span class="font-mono text-xs font-semibold text-purple-400">${diff} FPS (${pctDiff}%)</span>`;
+
+        const maxBar = Math.max(resA.avgFps, resB.avgFps, 1);
+        const barA = Math.round((resA.avgFps / maxBar) * 100);
+        const barB = Math.round((resB.avgFps / maxBar) * 100);
+        const thumbUri = getGameCoverArt(game);
+
+        return `
+          <tr class="hover:bg-slate-900/50 transition">
+            <td class="py-2.5 px-4">
+              <div class="flex items-center gap-3">
+                <img src="${thumbUri}" alt="${game.name}" class="w-14 h-8 rounded-lg object-cover border border-slate-700/80 shrink-0" />
+                <span class="font-semibold text-white">${game.name}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-4 text-xs text-slate-400">${game.genre}</td>
+            <td class="py-2.5 px-4 text-right font-mono font-bold text-sky-300">${resA.avgFps}</td>
+            <td class="py-2.5 px-4 text-right font-mono font-bold text-purple-300">${resB.avgFps}</td>
+            <td class="py-2.5 px-4 text-right">${deltaText}</td>
+            <td class="py-2.5 px-4 hidden sm:table-cell">
+              <div class="space-y-1">
+                <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-sky-400 rounded-full" style="width:${barA}%"></div>
+                </div>
+                <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-purple-400 rounded-full" style="width:${barB}%"></div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const avgA = Math.round(totalA / GAMES.length);
+      const avgB = Math.round(totalB / GAMES.length);
+
+      document.getElementById('cmp-a-avg').textContent = `${avgA} FPS`;
+      document.getElementById('cmp-b-avg').textContent = `${avgB} FPS`;
+      document.getElementById('cmp-a-wins').textContent = winsA;
+      document.getElementById('cmp-b-wins').textContent = winsB;
+      document.getElementById('cmp-table-body').innerHTML = rowsHtml;
+
+      const verdictTitle = document.getElementById('cmp-verdict-title');
+      const verdictDetail = document.getElementById('cmp-verdict-detail');
+      if (avgA > avgB) {
+        const diff = avgA - avgB;
+        verdictTitle.textContent = `Build A leads by ${diff} FPS on average (${winsA}/${GAMES.length} games)`;
+        verdictDetail.textContent = `${getCpu(cfgA.cpuId).name} + ${getGpu(cfgA.gpuId).name} delivers higher average frame throughput at ${cfgA.res} ${cfgA.quality.toUpperCase()}.`;
+      } else if (avgB > avgA) {
+        const diff = avgB - avgA;
+        verdictTitle.textContent = `Build B leads by ${diff} FPS on average (${winsB}/${GAMES.length} games)`;
+        verdictDetail.textContent = `${getCpu(cfgB.cpuId).name} + ${getGpu(cfgB.gpuId).name} delivers higher average frame throughput at ${cfgB.res} ${cfgB.quality.toUpperCase()}.`;
+      } else {
+        verdictTitle.textContent = `Dead heat at ${avgA} FPS average`;
+        verdictDetail.textContent = `Both configurations produce virtually identical average frame rates across the selected benchmark conditions.`;
+      }
+    }
+
+    /* ========================================================================
+       7. LIVE FPS CHECK (BROWSER RENDER BENCHMARK & TELEMETRY)
+    ======================================================================== */
+    function populateBrowserTelemetry() {
+      document.getElementById('env-cores').textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} Threads` : 'Not exposed';
+      document.getElementById('env-mem').textContent = navigator.deviceMemory ? `~${navigator.deviceMemory} GB` : 'Not exposed';
+      document.getElementById('env-screen').textContent = `${window.screen.width} × ${window.screen.height}`;
+      document.getElementById('env-dpr').textContent = `${(window.devicePixelRatio || 1).toFixed(2)}x`;
+      document.getElementById('env-platform').textContent = navigator.platform || navigator.userAgentData?.platform || 'Browser';
+    }
+
+    function initLiveParticles(count) {
+      const canvas = document.getElementById('live-fps-canvas');
+      const w = canvas.width || 600;
+      const h = canvas.height || 300;
+      state.live.particles = Array.from({ length: count }, (_, idx) => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: (Math.random() - 0.5) * 3.2,
+        r: 2 + (idx % 4),
+        hue: 185 + (idx % 60),
+      }));
+    }
+
+    function setLiveLoad(load) {
+      state.live.load = load;
+      document.querySelectorAll('.live-load-btn').forEach(btn => {
+        const active = btn.dataset.load === load;
+        btn.className = `live-load-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+          active ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'
+        }`;
+      });
+      const count = load === 'light' ? 120 : load === 'medium' ? 450 : 1200;
+      initLiveParticles(count);
+    }
+
+    function resizeLiveCanvas() {
+      const canvas = document.getElementById('live-fps-canvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    }
+
+    function toggleLiveBenchmark() {
+      state.live.running = !state.live.running;
+      const btn = document.getElementById('btn-toggle-live');
+      const badge = document.getElementById('live-status-badge');
+      if (state.live.running) {
+        btn.textContent = 'Pause Loop';
+        badge.textContent = 'ACTIVE';
+        badge.className = 'text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        state.live.lastTime = performance.now();
+        state.live.rafId = requestAnimationFrame(liveBenchmarkLoop);
+      } else {
+        btn.textContent = 'Resume Loop';
+        badge.textContent = 'PAUSED';
+        badge.className = 'text-xs font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        if (state.live.rafId) cancelAnimationFrame(state.live.rafId);
+      }
+    }
+
+    function resetLiveStats() {
+      state.live.samples = [];
+      document.getElementById('live-fps-avg').textContent = '--';
+      document.getElementById('live-fps-1pct').textContent = '--';
+      document.getElementById('live-fps-max').textContent = '--';
+      document.getElementById('live-samples-count').textContent = '0';
+      showToast('Reset live benchmark statistics');
+    }
+
+    function logMeasuredFpsToEstimate() {
+      const samples = state.live.samples;
+      if (!samples.length) {
+        showToast('Collecting live samples—wait 1 second and try again');
+        return;
+      }
+      const avgLive = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+      const estAvg = state.latestEstimateAvg || 100;
+      const diff = avgLive - estAvg;
+
+      document.getElementById('live-vs-est-output').innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-400">Browser Live Avg:</span><span class="font-mono font-bold text-emerald-400">${avgLive} FPS</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Estimator Rig Avg:</span><span class="font-mono font-bold text-sky-400">${estAvg} FPS</span></div>
+        <div class="pt-1 text-[11px] text-slate-400">
+          ${diff >= 0
+            ? `Browser loop is <span class="text-emerald-300 font-semibold">+${diff} FPS</span> above your estimated game average.`
+            : `Estimated rig is <span class="text-sky-300 font-semibold">+${Math.abs(diff)} FPS</span> above your current browser frame rate.`}
+        </div>
+      `;
+    }
+
+    function liveBenchmarkLoop(now) {
+      if (!state.live.running || state.activeTab !== 'live') return;
+
+      const deltaMs = Math.max(1, now - (state.live.lastTime || now));
+      state.live.lastTime = now;
+      const instantFps = Math.min(480, Math.round(1000 / deltaMs));
+
+      state.live.samples.push(instantFps);
+      if (state.live.samples.length > 600) state.live.samples.shift();
+
+      const canvas = document.getElementById('live-fps-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+      ctx.fillRect(0, 0, w, h);
+
+      // Extra synthetic math load on Heavy Stress mode
+      if (state.live.load === 'heavy') {
+        let acc = 0;
+        for (let i = 0; i < 45000; i++) {
+          acc += Math.sin(i * 0.01) * Math.cos(i * 0.02);
+        }
+        if (acc === 999999) console.log(acc);
+      }
+
+      for (const p of state.live.particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${p.hue}, 90%, 60%, 0.78)`;
+        ctx.fill();
+      }
+
+      document.getElementById('live-fps-now').textContent = `${instantFps} FPS`;
+      document.getElementById('live-ms-now').textContent = `${deltaMs.toFixed(1)} ms`;
+
+      const samples = state.live.samples;
+      const avg = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+      const max = Math.max(...samples);
+      const sorted = [...samples].sort((a, b) => a - b);
+      const onePctIdx = Math.max(0, Math.floor(sorted.length * 0.01));
+      const onePct = sorted[onePctIdx];
+
+      document.getElementById('live-fps-avg').textContent = avg;
+      document.getElementById('live-fps-1pct').textContent = onePct;
+      document.getElementById('live-fps-max').textContent = max;
+      document.getElementById('live-samples-count').textContent = samples.length;
+
+      state.live.rafId = requestAnimationFrame(liveBenchmarkLoop);
+    }
+
+    /* ========================================================================
+       8. NAVIGATION & TOAST HELPERS
+    ======================================================================== */
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const tabs = ['estimator', 'comparator', 'live'];
+
+      tabs.forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer bg-sky-500 text-slate-950 shadow-sm';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70';
+        }
+      });
+
+      if (tabName === 'comparator') {
+        renderComparator();
+      } else if (tabName === 'live') {
+        resizeLiveCanvas();
+        if (!state.live.particles.length) setLiveLoad(state.live.load);
+        state.live.lastTime = performance.now();
+        if (state.live.running) {
+          if (state.live.rafId) cancelAnimationFrame(state.live.rafId);
+          state.live.rafId = requestAnimationFrame(liveBenchmarkLoop);
+        }
+      } else if (state.live.rafId) {
+        cancelAnimationFrame(state.live.rafId);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const el = document.getElementById('status-toast');
+      document.getElementById('status-toast-msg').textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'live') {
+        resizeLiveCanvas();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSelectors();
+      populateBrowserTelemetry();
+      recalculateEstimator();
+    });
+  </script>
+</body>
+</html>
